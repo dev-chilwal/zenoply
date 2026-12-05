@@ -29,9 +29,26 @@ const FUNCS = new Set([
   "exists", "in",
 ]);
 
+// Every non-space character of the input lands in exactly one token: the last
+// alternative (\S) catches anything the named patterns don't, so parameters
+// ($1, ?, @p, :name), bracketed identifiers, non-ASCII names and unfamiliar
+// operators are never dropped.
+const TOKEN_RE = new RegExp([
+  "\\$([A-Za-z_]\\w*)?\\$[\\s\\S]*?\\$\\1\\$",           // Postgres $$ / $tag$ bodies
+  "[NnEeBbXx]?'(?:[^']|'')*'",                      // strings, N'..' E'..' X'..'
+  '"(?:[^"]|"")*"', "`[^`]*`", "\\[[^\\]\\n]*\\]",     // quoted identifiers
+  "--[^\\n]*", "\\/\\*[\\s\\S]*?\\*\\/",                // comments
+  "0[xX][0-9a-fA-F]+",
+  "(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?",          // 12, 1.5, .5, 1e5
+  "(?:@@?|##?)?[\\p{L}_][\\p{L}\\p{N}_$]*(?:\\.(?:[\\p{L}_][\\p{L}\\p{N}_$]*|\\*))*", // words, @var, #tmp, a.b, t.*
+  "\\$\\d+", "::", ":[\\p{L}_][\\p{L}\\p{N}_]*",        // $1, casts, :name
+  "[(),;]", "\\S",
+].join("|"), "gu");
+const OP_CHAR = /^[<>=!~^&|@#%*+\-\/?:]$/;
+
 function formatSql(sql, upperKeywords) {
-  const re = /('(?:[^']|'')*'|"[^"]*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_][\w$]*(?:\.(?:[A-Za-z_*][\w$]*|\*))*|\d+(?:\.\d+)?|::|<>|<=|>=|!=|\|\||[(),;]|[*=<>+\-\/%.])/g;
-  const tokens = sql.match(re) || [];
+  const tokens = [];
+  for (const m of sql.matchAll(TOKEN_RE)) tokens.push({ t: m[0], start: m.index });
   if (!tokens.length) return "";
   const out = [];
   let line = "";
@@ -42,9 +59,32 @@ function formatSql(sql, upperKeywords) {
   };
   let prevTok = "";
   let prevWord = "";
+  let prevEnd = 0;
+  let glueNext = false;
   for (let i = 0; i < tokens.length; i++) {
-    let t = tokens[i];
-    const isWord = /^[A-Za-z_]/.test(t);
+    let t = tokens[i].t;
+    // Characters that touched in the input keep touching when both are
+    // operator characters (->>, ||, <>, @>, =?) or the token is a subscript
+    // (arr[1]): re-spacing them would change how the query lexes.
+    const touching = i > 0 && tokens[i].start === prevEnd;
+    // A sign written against its number (= -1, (-2, , +3) stays against it.
+    const next = tokens[i + 1];
+    const signed = (t === "-" || t === "+") && next && next.start === tokens[i].start + 1 &&
+      /^[\d.]/.test(next.t) &&
+      (i === 0 || OP_CHAR.test(prevTok) || prevTok === "(" || prevTok === "," || KEYWORDS.has(prevWord));
+    // `=-1` is `=` then `-1` in every dialect, so a pure comparison run may be split.
+    const splitSign = signed && touching && /(^|\s)[<>=]+$/.test(line);
+    const glue = (touching && !splitSign &&
+      ((OP_CHAR.test(t) && OP_CHAR.test(prevTok)) || t[0] === "[")) || glueNext;
+    glueNext = signed && !glue;
+    prevEnd = tokens[i].start + t.length;
+    if (glue) {
+      line += t;
+      prevTok = t;
+      prevWord = "";
+      continue;
+    }
+    const isWord = /^[\p{L}_]/u.test(t);
     const w = isWord ? t.toLowerCase() : "";
     if (w && KEYWORDS.has(w) && upperKeywords) t = t.toUpperCase();
 
@@ -78,6 +118,9 @@ function formatSql(sql, upperKeywords) {
     } else {
       const noSpace = line.trim() === "" || /[(\s]$/.test(line) || /(::|\.)$/.test(line);
       line += (noSpace ? "" : " ") + t;
+      // A line comment runs to the end of its line, so whatever follows it
+      // must start a new one or it would be commented out.
+      if (t.startsWith("--")) newline(line.match(/^ */)[0].length / 2);
     }
     prevTok = t;
     prevWord = w;
