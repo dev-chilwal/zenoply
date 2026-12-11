@@ -9,11 +9,15 @@ function escapeRegExp(s) {
 
 // Build the search regex from the find term and options.
 // Returns null when the term is empty (nothing to search for).
+// Whole words uses Unicode-aware lookarounds rather than \b: \b only knows
+// ASCII word characters, so "café" never matched (é counts as a boundary) and
+// "C++" never matched (\b after "+" demands a following letter). Here a match
+// simply may not touch a letter, digit or underscore on either side.
 function buildRegex(find, matchCase, wholeWord) {
   if (!find) return null;
   let pattern = escapeRegExp(find);
-  if (wholeWord) pattern = "\\b" + pattern + "\\b";
-  return new RegExp(pattern, matchCase ? "g" : "gi");
+  if (wholeWord) pattern = "(?<![\\p{L}\\p{N}_])" + pattern + "(?![\\p{L}\\p{N}_])";
+  return new RegExp(pattern, matchCase ? "gu" : "giu");
 }
 
 export default function FindAndReplace() {
