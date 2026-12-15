@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import PdfDropzone, { fmtBytes, downloadBytes } from "./PdfDropzone";
 import { Segmented, Field } from "@/components/calc/Calc";
+import { stampFrame, drawVisibleText } from "./pdfStamp";
 
 const POSITIONS = [
   { value: "bottom-center", label: "Bottom centre" },
@@ -27,17 +28,18 @@ function label(format, n, total) {
   return String(n);
 }
 
-// Place the label inside the page box, insetting by `margin` on the two edges
-// the position names. x is returned as the left edge, so callers centre or
-// right-align by subtracting the measured text width.
+// Place the label inside the page as the reader sees it (after /Rotate, within
+// the visible CropBox), insetting by `margin` on the two edges the position
+// names. Returns the baseline origin in visible coordinates; pdfStamp maps it
+// into page space.
 function place(position, pageWidth, pageHeight, textWidth, size, margin) {
   const top = position.startsWith("top");
-  const y = top ? pageHeight - margin - size : margin;
-  let x;
-  if (position.endsWith("left")) x = margin;
-  else if (position.endsWith("right")) x = pageWidth - margin - textWidth;
-  else x = pageWidth / 2 - textWidth / 2;
-  return { x, y };
+  const v = top ? pageHeight - margin - size : margin;
+  let u;
+  if (position.endsWith("left")) u = margin;
+  else if (position.endsWith("right")) u = pageWidth - margin - textWidth;
+  else u = pageWidth / 2 - textWidth / 2;
+  return { u, v };
 }
 
 export default function AddPageNumbers() {
@@ -85,10 +87,10 @@ export default function AddPageNumbers() {
         if (skipFirst && i === 0) return;
         const n = startAt + (skipFirst ? i - 1 : i);
         const text = label(format, n, numbered + startAt - 1);
-        const { width, height } = page.getSize();
+        const frame = stampFrame(page);
         const textWidth = font.widthOfTextAtSize(text, size);
-        const { x, y } = place(position, width, height, textWidth, size, margin);
-        page.drawText(text, { x, y, size, font, color: rgb(0.15, 0.15, 0.15) });
+        const { u, v } = place(position, frame.width, frame.height, textWidth, size, margin);
+        drawVisibleText(page, frame, text, u, v, 0, { size, font, color: rgb(0.15, 0.15, 0.15) });
       });
       const result = await doc.save();
       downloadBytes(result, "numbered.pdf");

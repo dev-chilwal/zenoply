@@ -1,7 +1,10 @@
 "use client";
 import { useState } from "react";
-import { PDFDocument, rgb, degrees, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import PdfDropzone, { fmtBytes, downloadBytes } from "./PdfDropzone";
+import { stampFrame, centredOrigin, drawVisibleText, unsupportedChars } from "./pdfStamp";
+
+const ANGLE = 45;
 
 export default function WatermarkPdf() {
   const [file, setFile] = useState(null);
@@ -43,18 +46,27 @@ export default function WatermarkPdf() {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
       const font = await doc.embedFont(StandardFonts.HelveticaBold);
+      const bad = unsupportedChars(font, text);
+      if (bad.length) {
+        setError(
+          `The built-in PDF font can't draw ${bad.map((c) => `"${c}"`).join(", ")}. ` +
+            "Use Latin letters, digits and common punctuation."
+        );
+        return;
+      }
       const op = Math.min(1, Math.max(0.02, opacity / 100));
+      const textWidth = font.widthOfTextAtSize(text, size);
+      const textHeight = font.heightAtSize(size, { descender: false });
       doc.getPages().forEach((page) => {
-        const { width, height } = page.getSize();
-        const textWidth = font.widthOfTextAtSize(text, size);
-        page.drawText(text, {
-          x: width / 2 - textWidth / 2,
-          y: height / 2 - size / 2,
+        // Centre the text on the page the reader sees, rotated about its own
+        // middle, so it crosses the visible centre on rotated or cropped pages.
+        const frame = stampFrame(page);
+        const { u, v } = centredOrigin(frame.width / 2, frame.height / 2, textWidth, textHeight, ANGLE);
+        drawVisibleText(page, frame, text, u, v, ANGLE, {
           size,
           font,
           color: rgb(0.5, 0.5, 0.5),
           opacity: op,
-          rotate: degrees(45),
         });
       });
       const result = await doc.save();
