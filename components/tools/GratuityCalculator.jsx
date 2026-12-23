@@ -79,7 +79,7 @@ export default function GratuityCalculator() {
         </SumRows>
 
         <p className="calc-disclaimer">
-          Uses the Payment of Gratuity Act formula (15 × Basic+DA × years ÷ 26) for employees covered by the Act. A part-year over 6 months rounds up. Eligibility usually needs 5 years of continuous service. The employer pays the full amount; income-tax exemption under Section 10(10) is capped at ₹20 lakh (lifetime, across employers).
+          Uses the statutory formula (15 × Basic+DA × years ÷ 26), carried over from the Payment of Gratuity Act into the Code on Social Security, 2020. A part-year over 6 months rounds up. Eligibility usually needs 5 years of continuous service (1 year on a fixed-term contract). If allowances exceed half your total pay, add the excess to Basic+DA. The employer pays the full amount; income-tax exemption under Section 10(10) is capped at ₹20 lakh (lifetime, across employers).
         </p>
       </CalcMain>
 
