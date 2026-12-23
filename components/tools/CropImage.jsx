@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useCallback } from "react";
 import ImageDropzone, { downloadCanvas } from "./ImageDropzone";
+import { MIN_PX, typedSize } from "./cropBox";
 
 // Aspect presets. ratio = width / height; null means free-form.
 const RATIOS = [
@@ -25,8 +26,6 @@ const HANDLES = [
   { key: "sw", x: 0, y: 1 },
   { key: "w", x: 0, y: 0.5 },
 ];
-
-const MIN_PX = 8; // smallest crop side, in source pixels
 
 // Largest box of the given ratio that fits in w×h, centred.
 function fitRatio(w, h, ratio) {
@@ -184,17 +183,10 @@ export default function CropImage() {
   const setField = (key, val) => {
     const n = Math.round(parseFloat(val) || 0);
     setBox((b) => {
+      if (key === "w" || key === "h") return typedSize(b, key, n, nat, ratio);
       const next = { ...b };
       if (key === "x") next.x = Math.min(Math.max(0, n), nat.w - b.w);
       if (key === "y") next.y = Math.min(Math.max(0, n), nat.h - b.h);
-      if (key === "w") {
-        next.w = Math.min(Math.max(MIN_PX, n), nat.w - b.x);
-        if (ratio) next.h = Math.min(Math.round(next.w / ratio), nat.h - b.y);
-      }
-      if (key === "h") {
-        next.h = Math.min(Math.max(MIN_PX, n), nat.h - b.y);
-        if (ratio) next.w = Math.min(Math.round(next.h * ratio), nat.w - b.x);
-      }
       return next;
     });
   };
