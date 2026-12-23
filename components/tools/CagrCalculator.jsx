@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange } from "@/lib/locales";
 
 const INITIAL_BASE = { min: 1000, max: 10000000, step: 10000, default: 100000 };
@@ -41,8 +42,9 @@ export default function CagrCalculator() {
     const cagr = initialValue > 0 ? (Math.pow(finalValue / initialValue, 1 / years) - 1) * 100 : 0;
     const totalGrowth = initialValue > 0 ? (finalValue / initialValue - 1) * 100 : 0;
     const gain = finalValue - initialValue;
-    const series = Array.from({ length: years + 1 }, (_, i) => initialValue * Math.pow(1 + cagr / 100, i));
-    return { cagr, totalGrowth, gain, series };
+    const xs = yearPoints(years);
+    const series = xs.map((y) => initialValue * Math.pow(1 + cagr / 100, y));
+    return { cagr, totalGrowth, gain, xs, series };
   }, [initialValue, finalValue, years]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -71,7 +73,7 @@ export default function CagrCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Value growth at the CAGR rate"
         />

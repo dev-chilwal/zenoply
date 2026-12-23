@@ -47,15 +47,16 @@ export default function SwpCalculator() {
     let balance = investment;
     let monthsWithdrawn = 0;
     let depleted = false;
-    const series = [investment]; // remaining balance at the end of each year (index 0 = start)
+    const series = [investment]; // remaining balance at the end of each year…
+    const xs = [0];              // …and when, so a part-year end is drawn in place
     for (let m = 1; m <= n; m++) {
       balance = balance * (1 + i) - withdrawal;
       monthsWithdrawn = m;
-      if (balance <= 0) { balance = 0; depleted = true; series.push(0); break; }
-      if (m % 12 === 0) series.push(balance);
+      if (balance <= 0) { balance = 0; depleted = true; series.push(0); xs.push(m / 12); break; }
+      if (m % 12 === 0 || m + 1 > n) { series.push(balance); xs.push(m / 12); }
     }
     const totalWithdrawn = withdrawal * monthsWithdrawn;
-    return { finalBalance: balance, totalWithdrawn, depleted, depletionMonth: depleted ? monthsWithdrawn : null, series };
+    return { finalBalance: balance, totalWithdrawn, depleted, depletionMonth: depleted ? monthsWithdrawn : null, xs, series };
   }, [investment, withdrawal, rate, years]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -92,7 +93,7 @@ export default function SwpCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Remaining balance by year"
         />

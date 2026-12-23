@@ -321,12 +321,16 @@ export function ScheduleTable({ rows, caption, csv, pdf }) {
  * series: array of numbers (one per x step, starting at index 0).
  * format: fn(number) -> label string for the y-axis.
  * series2: optional second series of the same length, drawn dashed.
+ * xs: optional x value per point (default 0, 1, 2…), for a series whose last
+ *   point falls part-way through a year — see lib/chartPoints.js.
  */
-export function MiniChart({ series, series2, format = (n) => n, caption }) {
+export function MiniChart({ series, series2, xs, format = (n) => n, caption }) {
   const W = 640, H = 300, pad = { l: 56, r: 16, t: 16, b: 34 };
-  const n = series.length - 1;
+  const at = (i) => (xs ? xs[i] : i);
+  const n = at(series.length - 1);
   const max = Math.max(...series, ...(series2 || [])) * 1.05 || 1;
-  const x = (i) => pad.l + (n ? (i / n) : 0) * (W - pad.l - pad.r);
+  const xv = (v) => pad.l + (n ? (v / n) : 0) * (W - pad.l - pad.r);
+  const x = (i) => xv(at(i));
   const y = (v) => H - pad.b - (v / max) * (H - pad.t - pad.b);
 
   const grid = [], yLabels = [], xLabels = [];
@@ -337,8 +341,14 @@ export function MiniChart({ series, series2, format = (n) => n, caption }) {
     yLabels.push(<text key={`yl${g}`} className="axis" x={pad.l - 10} y={yy + 4} textAnchor="end" fontSize="11">{format(val)}</text>);
   }
   const stepX = n <= 10 ? 1 : Math.ceil(n / 8);
+  // A part-year end gets its own label; whole years too close to it give way.
+  const partEnd = !Number.isInteger(n);
   for (let i = 0; i <= n; i += stepX) {
-    xLabels.push(<text key={`xl${i}`} className="axis" x={x(i)} y={H - 12} textAnchor="middle" fontSize="11">{i}</text>);
+    if (partEnd && i > 0 && xv(n) - xv(i) < 34) continue;
+    xLabels.push(<text key={`xl${i}`} className="axis" x={xv(i)} y={H - 12} textAnchor="middle" fontSize="11">{i}</text>);
+  }
+  if (partEnd) {
+    xLabels.push(<text key="xlend" className="axis" x={xv(n)} y={H - 12} textAnchor="middle" fontSize="11">{Number(n.toFixed(2))}</text>);
   }
   const points = series.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const dots = series.map((v, i) => <circle key={`d${i}`} className="dot" cx={x(i)} cy={y(v)} r="3.5" />);

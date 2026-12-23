@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange } from "@/lib/locales";
 
 const PRINCIPAL_BASE = { min: 1000, max: 10000000, step: 10000, default: 100000 };
@@ -37,9 +38,9 @@ export default function SimpleInterestCalculator() {
     const total = principal + interest;
     const pPct = total > 0 ? (principal / total) * 100 : 0;
     const iPct = total > 0 ? (interest / total) * 100 : 0;
-    const yrs = Math.max(1, Math.round(years));
-    const series = Array.from({ length: yrs + 1 }, (_, i) => principal + (principal * rate * i) / 100);
-    return { interest, total, pPct, iPct, series };
+    const xs = yearPoints(years);
+    const series = xs.map((y) => principal + (principal * rate * y) / 100);
+    return { interest, total, pPct, iPct, xs, series };
   }, [principal, rate, years]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -68,7 +69,7 @@ export default function SimpleInterestCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Total amount over time"
         />

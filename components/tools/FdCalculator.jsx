@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange, MONEY_BASE, COMPOUND_LABEL } from "@/lib/locales";
 import { depositAfterTax } from "@/lib/depositTax";
 import { realTerms } from "@/lib/realReturn";
@@ -43,10 +44,8 @@ export default function FdCalculator() {
     const interest = amount - principal;
     const pPct = amount > 0 ? (principal / amount) * 100 : 0;
     const iPct = amount > 0 ? (interest / amount) * 100 : 0;
-    const series = Array.from(
-      { length: Math.max(1, Math.round(years)) + 1 },
-      (_, i) => principal * Math.pow(1 + rate / 100 / n, n * i)
-    );
+    const xs = yearPoints(years);
+    const series = xs.map((y) => principal * Math.pow(1 + rate / 100 / n, n * y));
     const effRatePct = (Math.pow(1 + rate / 100 / n, n) - 1) * 100;
     const after = depositAfterTax({ invested: principal, interest, taxPct, effRatePct });
     // Real view is taken on what the saver keeps: post-tax when a tax rate is set.
@@ -54,7 +53,7 @@ export default function FdCalculator() {
       future: taxPct > 0 ? after.net : amount, years, inflPct,
       nominalRatePct: taxPct > 0 ? after.netYield : effRatePct,
     });
-    return { amount, interest, pPct, iPct, series, after, real };
+    return { amount, interest, pPct, iPct, xs, series, after, real };
   }, [principal, rate, years, taxPct, inflPct, reg.fdCompounding]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -96,7 +95,7 @@ export default function FdCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Maturity value per year"
         />

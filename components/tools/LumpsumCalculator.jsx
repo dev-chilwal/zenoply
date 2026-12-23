@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange } from "@/lib/locales";
 
 const PRINCIPAL_BASE = { min: 1000, max: 10000000, step: 10000, default: 100000 };
@@ -37,9 +38,9 @@ export default function LumpsumCalculator() {
     const returns = total - principal;
     const pPct = total > 0 ? (principal / total) * 100 : 0;
     const iPct = total > 0 ? (returns / total) * 100 : 0;
-    const yrs = Math.max(1, Math.round(years));
-    const series = Array.from({ length: yrs + 1 }, (_, i) => principal * Math.pow(1 + rate / 100, i));
-    return { total, returns, pPct, iPct, series };
+    const xs = yearPoints(years);
+    const series = xs.map((y) => principal * Math.pow(1 + rate / 100, y));
+    return { total, returns, pPct, iPct, xs, series };
   }, [principal, rate, years]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -68,7 +69,7 @@ export default function LumpsumCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Value over time"
         />

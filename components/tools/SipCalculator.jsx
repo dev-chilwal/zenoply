@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange, MONEY_BASE } from "@/lib/locales";
 import { realTerms } from "@/lib/realReturn";
 
@@ -49,27 +50,28 @@ export default function SipCalculator({ defaultStepUp = 0 } = {}) {
       const fv = i === 0 ? invested : amount * ((Math.pow(1 + i, n) - 1) / i) * (1 + i);
       const returns = Math.max(0, fv - invested);
       const rPct = fv > 0 ? (returns / fv) * 100 : 0;
-      const series = Array.from({ length: years + 1 }, (_, y) => {
+      const xs = yearPoints(years);
+      const series = xs.map((y) => {
         const m = y * 12;
         return i === 0 ? amount * m : amount * ((Math.pow(1 + i, m) - 1) / i) * (1 + i);
       });
-      return { fv, invested, returns, rPct, iPct: 100 - rPct, series };
+      return { fv, invested, returns, rPct, iPct: 100 - rPct, xs, series };
     }
 
     // Step-up SIP — the monthly amount rises by `s` each year. Iterate monthly
     // (annuity due: add the contribution, then apply the month's growth).
     let balance = 0, invested = 0;
-    const series = [0];
+    const series = [0], xs = [0];
     for (let m = 1; m <= n; m++) {
       const yearIdx = Math.floor((m - 1) / 12);
       const contribution = amount * Math.pow(1 + s, yearIdx);
       balance = (balance + contribution) * (1 + i);
       invested += contribution;
-      if (m % 12 === 0) series.push(balance);
+      if (m % 12 === 0 || m + 1 > n) { series.push(balance); xs.push(m / 12); }
     }
     const returns = Math.max(0, balance - invested);
     const rPct = balance > 0 ? (returns / balance) * 100 : 0;
-    return { fv: balance, invested, returns, rPct, iPct: 100 - rPct, series };
+    return { fv: balance, invested, returns, rPct, iPct: 100 - rPct, xs, series };
   }, [amount, rate, years, stepUp]);
 
   // Real (today's-money) view. Monthly compounding at rate/12 gives an
@@ -121,7 +123,7 @@ export default function SipCalculator({ defaultStepUp = 0 } = {}) {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Total value per year"
         />

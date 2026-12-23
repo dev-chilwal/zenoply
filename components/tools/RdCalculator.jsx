@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange } from "@/lib/locales";
 import { depositAfterTax } from "@/lib/depositTax";
 
@@ -47,21 +48,14 @@ export default function RdCalculator() {
     const interest = maturity - invested;
     const pPct = maturity > 0 ? (invested / maturity) * 100 : 0;
     const iPct = maturity > 0 ? (interest / maturity) * 100 : 0;
-    // Per-year maturity series for the chart: maturity value reached if the
-    // RD ran for each whole year up to the chosen tenure (same formula).
-    const years = Math.max(1, Math.round(months / 12));
-    const series = [0];
-    for (let y = 1; y <= years; y++) {
-      const m = Math.min(months, y * 12);
-      const nq = m / 3;
-      const inv = deposit * m;
-      const mat = i === 0
-        ? inv
-        : deposit * (Math.pow(1 + i, nq) - 1) / (1 - Math.pow(1 + i, -1 / 3));
-      series.push(mat);
-    }
+    // Maturity value if the RD ran to each whole year, ending at the chosen
+    // tenure even when that is part-way through a year (same formula).
+    const xs = yearPoints(months / 12);
+    const series = xs.map((y) => (i === 0
+      ? deposit * y * 12
+      : deposit * (Math.pow(1 + i, y * 4) - 1) / (1 - Math.pow(1 + i, -1 / 3))));
     const after = depositAfterTax({ invested, interest, taxPct });
-    return { maturity, invested, interest, pPct, iPct, series, after };
+    return { maturity, invested, interest, pPct, iPct, xs, series, after };
   }, [deposit, rate, months, taxPct]);
 
   const monthsLabel = `${months} ${months === 1 ? "month" : "months"}`;
@@ -96,7 +90,7 @@ export default function RdCalculator() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Maturity value by year"
         />

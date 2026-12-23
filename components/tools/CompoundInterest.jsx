@@ -8,6 +8,7 @@ import {
 import { useRegion } from "@/components/LocaleContext";
 import { useShareLink } from "@/components/calc/useShareLink";
 import { formatMoney, currencySymbol } from "@/lib/formatters";
+import { yearPoints } from "@/lib/chartPoints";
 import { moneyRange, MONEY_BASE } from "@/lib/locales";
 import { realTerms } from "@/lib/realReturn";
 
@@ -43,15 +44,13 @@ export default function CompoundInterest() {
     const interest = amount - principal;
     const pPct = amount > 0 ? (principal / amount) * 100 : 0;
     const iPct = amount > 0 ? (interest / amount) * 100 : 0;
-    const series = Array.from(
-      { length: years + 1 },
-      (_, i) => principal * Math.pow(1 + rate / 100 / nfreq, nfreq * i)
-    );
+    const xs = yearPoints(years);
+    const series = xs.map((y) => principal * Math.pow(1 + rate / 100 / nfreq, nfreq * y));
     const real = realTerms({
       future: amount, years, inflPct,
       nominalRatePct: (Math.pow(1 + rate / 100 / nfreq, nfreq) - 1) * 100,
     });
-    return { amount, interest, pPct, iPct, series, real };
+    return { amount, interest, pPct, iPct, xs, series, real };
   }, [principal, rate, years, freq, inflPct]);
 
   const yearsLabel = `${years} ${years === 1 ? "year" : "years"}`;
@@ -91,7 +90,7 @@ export default function CompoundInterest() {
         </ResultStatement>
 
         <MiniChart
-          series={r.series}
+          series={r.series} xs={r.xs}
           format={fmtCompact}
           caption="Value over time"
         />
