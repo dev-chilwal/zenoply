@@ -39,10 +39,11 @@ export default function InHandSalaryIN() {
     const employeePF = 0.12 * basic;
     const cfg = regime === "new" ? NEW_REGIME : OLD_REGIME;
     const taxable = Math.max(0, gross - cfg.standardDeduction);
-    const annualTax = computeTax(taxable, cfg).total;
+    const tax = computeTax(taxable, cfg);
+    const annualTax = tax.total;
     const annualPT = pt * 12;
     const netAnnual = Math.max(0, gross - employeePF - annualPT - annualTax);
-    return { gross, employerPF, gratuity, employeePF, annualPT, annualTax, netAnnual, monthly: netAnnual / 12 };
+    return { gross, employerPF, gratuity, employeePF, annualPT, annualTax, netAnnual, monthly: netAnnual / 12, tax };
   }, [ctc, basicPct, pt, regime]);
 
   return (
@@ -94,10 +95,13 @@ export default function InHandSalaryIN() {
           <SumRow label="Employee PF (annual)" value={fmt(r.employeePF)} />
           <SumRow label="Professional tax (annual)" value={fmt(r.annualPT)} />
           <SumRow label="Income tax (annual)" value={fmt(r.annualTax)} />
+          {r.tax.surcharge > 0 && (
+            <SumRow label={`Surcharge included in that (${r.tax.surchargeRate}%${r.tax.relief > 0 ? ", after marginal relief" : ""})`} value={fmt(r.tax.surcharge)} />
+          )}
         </SumRows>
 
         <p className="calc-disclaimer">
-          Estimate for FY {TAX_YEAR.fy}. Assumes Basic = the chosen % of CTC, employer and employee PF at 12% of Basic, gratuity at 4.81% of Basic, and income tax on (gross − standard deduction) under the selected regime. Actual pay slips vary with your company&apos;s CTC structure, PF wage ceiling and other allowances. Figures in ₹.
+          Estimate for FY {TAX_YEAR.fy}. Assumes Basic = the chosen % of CTC, employer and employee PF at 12% of Basic, gratuity at 4.81% of Basic, and income tax on (gross − standard deduction) under the selected regime, including surcharge above ₹50 lakh of taxable income (with marginal relief) and 4% cess. Actual pay slips vary with your company&apos;s CTC structure, PF wage ceiling and other allowances. Figures in ₹.
         </p>
       </CalcMain>
 

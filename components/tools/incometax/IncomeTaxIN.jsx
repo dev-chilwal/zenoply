@@ -14,6 +14,9 @@ import { NEW_REGIME, OLD_REGIME, DEDUCTION_CAPS, TAX_YEAR, computeTax } from "@/
 const fmt = (n) => formatMoney(n, REGIONS.IN);
 const sym = currencySymbol(REGIONS.IN);
 
+const surchargeLabel = (name, t) =>
+  `${name} regime — surcharge included${t.surchargeRate ? ` (${t.surchargeRate}%${t.relief > 0 ? ", after marginal relief" : ""})` : ""}`;
+
 export default function IncomeTaxIN() {
   const [gross, setGross] = useState(1500000);
   const [c80, setC80] = useState(150000);
@@ -55,7 +58,7 @@ export default function IncomeTaxIN() {
         <NumberInput
           label="Gross annual income" hint="Total income before any deductions."
           prefix={sym} value={gross} onChange={setGross}
-          min={300000} max={5000000} step={50000}
+          min={300000} max={10000000} step={50000}
         />
         <NumberInput
           label="Section 80C (EPF, PPF, ELSS…)" hint="Capped at ₹1,50,000 (old regime)."
@@ -93,8 +96,15 @@ export default function IncomeTaxIN() {
           <SumRow label={`You save with the ${r.better} regime`} value={fmt(r.save)} />
         </SumRows>
 
+        {(r.newTax.surcharge > 0 || r.oldTax.surcharge > 0) && (
+          <SumRows>
+            <SumRow label={surchargeLabel("New", r.newTax)} value={fmt(r.newTax.surcharge)} />
+            <SumRow label={surchargeLabel("Old", r.oldTax)} value={fmt(r.oldTax.surcharge)} />
+          </SumRows>
+        )}
+
         <p className="calc-disclaimer">
-          Based on FY {TAX_YEAR.fy} (AY {TAX_YEAR.ay}) slabs, including the standard deduction (₹75,000 new / ₹50,000 old), Section 87A rebate and 4% cess. Deductions apply to the old regime only; the new regime is the default. Excludes surcharge (income over ₹50 lakh), capital-gains/special-rate income and senior-citizen exemptions. Figures in ₹.
+          Based on FY {TAX_YEAR.fy} (AY {TAX_YEAR.ay}) slabs, including the standard deduction (₹75,000 new / ₹50,000 old), Section 87A rebate, surcharge above ₹50 lakh of taxable income (with marginal relief) and 4% cess. Deductions apply to the old regime only; the new regime is the default. Excludes capital-gains/special-rate income and senior-citizen exemptions. Figures in ₹.
         </p>
       </CalcMain>
 
@@ -114,8 +124,8 @@ export default function IncomeTaxIN() {
         />
         <RailFormula
           label="The calculation"
-          formula={<>tax = slab(TI) − 87A, ×1.04 cess</>}
-          note="Tax on taxable income, less rebate, plus 4% cess; lower of the two regimes wins."
+          formula={<>tax = (slab(TI) − 87A + surcharge) × 1.04</>}
+          note="Tax on taxable income, less rebate, plus any surcharge, plus 4% cess; lower of the two regimes wins."
         />
         <ShareLink share={share} />
       </CalcRail>
