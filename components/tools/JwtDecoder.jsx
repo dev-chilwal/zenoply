@@ -1,6 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import OutputBox from "@/components/OutputBox";
+import { formatJson } from "@/components/tools/jsonFormat";
 
 // Base64url decode (RFC 7515), UTF-8 safe. Returns null on failure.
 function b64UrlDecode(str) {
@@ -25,9 +26,9 @@ function decodeJwt(token) {
   if (headerStr === null || payloadStr === null) {
     return { error: "Could not Base64-decode the token. Check it was copied completely, with no missing characters." };
   }
-  let header, payload;
+  let payload;
   try {
-    header = JSON.parse(headerStr);
+    JSON.parse(headerStr);
   } catch {
     return { error: "The token header is not valid JSON." };
   }
@@ -36,7 +37,9 @@ function decodeJwt(token) {
   } catch {
     return { error: "The token payload is not valid JSON." };
   }
-  return { header, payload };
+  // Shown from the token's own text: re-serialising the parsed object would
+  // round a long numeric ID such as a 19-digit sub.
+  return { payload, headerText: formatJson(headerStr).value, payloadText: formatJson(payloadStr).value };
 }
 
 function fmtClaimDate(seconds) {
@@ -96,9 +99,9 @@ export default function JwtDecoder() {
       {result && !result.error && (
         <div>
           <p className="field-label">Header</p>
-          <OutputBox value={JSON.stringify(result.header, null, 2)} />
+          <OutputBox value={result.headerText} />
           <p className="field-label" style={{ marginTop: "1rem" }}>Payload</p>
-          <OutputBox value={JSON.stringify(result.payload, null, 2)} />
+          <OutputBox value={result.payloadText} />
           {timeRows.length > 0 && (
             <div className="result-list">
               {timeRows.map((r) => (

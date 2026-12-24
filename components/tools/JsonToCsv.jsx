@@ -1,66 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import OutputBox from "@/components/OutputBox";
-
-// Wrap a value in quotes only when it contains the delimiter, a quote,
-// or a newline. Embedded quotes are doubled, per RFC 4180.
-function escapeField(value, delimiter) {
-  if (value === null || value === undefined) return "";
-  let s;
-  if (typeof value === "object") {
-    s = JSON.stringify(value);
-  } else {
-    s = String(value);
-  }
-  if (s.includes('"') || s.includes(delimiter) || s.includes("\n") || s.includes("\r")) {
-    return '"' + s.replace(/"/g, '""') + '"';
-  }
-  return s;
-}
-
-function convert(text, { delimiter, header }) {
-  const data = JSON.parse(text);
-  if (!Array.isArray(data)) {
-    throw new Error("Top-level JSON must be an array.");
-  }
-  if (data.length === 0) return "";
-
-  const eol = "\r\n";
-
-  // Array of arrays: emit rows directly.
-  if (Array.isArray(data[0])) {
-    return data
-      .map((row) => row.map((v) => escapeField(v, delimiter)).join(delimiter))
-      .join(eol);
-  }
-
-  // Array of objects: collect the union of keys, preserving first-seen order.
-  const keys = [];
-  const seen = new Set();
-  data.forEach((obj) => {
-    if (obj && typeof obj === "object") {
-      Object.keys(obj).forEach((k) => {
-        if (!seen.has(k)) {
-          seen.add(k);
-          keys.push(k);
-        }
-      });
-    }
-  });
-
-  const lines = [];
-  if (header) {
-    lines.push(keys.map((k) => escapeField(k, delimiter)).join(delimiter));
-  }
-  data.forEach((obj) => {
-    const row = keys.map((k) => {
-      const v = obj && typeof obj === "object" ? obj[k] : undefined;
-      return escapeField(v, delimiter);
-    });
-    lines.push(row.join(delimiter));
-  });
-  return lines.join(eol);
-}
+import { jsonToCsv } from "@/components/tools/csvJson";
 
 export default function JsonToCsv() {
   const [input, setInput] = useState("");
@@ -70,7 +11,7 @@ export default function JsonToCsv() {
   const result = useMemo(() => {
     if (!input.trim()) return { value: "", error: "" };
     try {
-      return { value: convert(input, { delimiter, header }), error: "" };
+      return { ...jsonToCsv(input, { delimiter, header }), error: "" };
     } catch (e) {
       return { value: "", error: e.message || "Invalid JSON." };
     }
@@ -109,7 +50,14 @@ export default function JsonToCsv() {
       {result.error ? (
         <p className="error">{result.error}</p>
       ) : (
-        <OutputBox value={result.value} downloadName="data.csv" mimeType="text/csv" />
+        <>
+          {result.duplicates > 0 && (
+            <p className="muted small">
+              {result.duplicates === 1 ? "One key is" : `${result.duplicates} keys are`} repeated within the same object. The last value was used.
+            </p>
+          )}
+          <OutputBox value={result.value} downloadName="data.csv" mimeType="text/csv" />
+        </>
       )}
     </div>
   );

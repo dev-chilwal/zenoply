@@ -1,105 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import OutputBox from "@/components/OutputBox";
-
-// RFC 4180-aware CSV parser. Handles quoted fields, embedded commas and
-// newlines, and escaped double quotes ("" inside a quoted field).
-function parseCsv(text, delimiter) {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let inQuotes = false;
-  let i = 0;
-  const n = text.length;
-
-  while (i < n) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i += 2;
-          continue;
-        }
-        inQuotes = false;
-        i++;
-        continue;
-      }
-      field += c;
-      i++;
-      continue;
-    }
-    if (c === '"') {
-      inQuotes = true;
-      i++;
-      continue;
-    }
-    if (c === delimiter) {
-      row.push(field);
-      field = "";
-      i++;
-      continue;
-    }
-    if (c === "\r") {
-      // swallow CR; the following LF (if any) ends the row
-      i++;
-      continue;
-    }
-    if (c === "\n") {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-      i++;
-      continue;
-    }
-    field += c;
-    i++;
-  }
-  // flush the final field/row (unless input ended exactly on a newline)
-  if (field !== "" || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
-
-function coerce(value) {
-  if (value === "") return "";
-  const t = value.trim();
-  if (t === "true") return true;
-  if (t === "false") return false;
-  // strict number check: avoids turning "007" or "1,000" into a number
-  if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(t)) {
-    const num = Number(t);
-    if (Number.isFinite(num)) return num;
-  }
-  return value;
-}
-
-function convert(text, { delimiter, header, typed }) {
-  const rows = parseCsv(text, delimiter).filter(
-    (r) => !(r.length === 1 && r[0] === "")
-  );
-  if (rows.length === 0) return { value: "", error: false };
-
-  const cast = (v) => (typed ? coerce(v) : v);
-  let out;
-
-  if (header) {
-    const keys = rows[0];
-    out = rows.slice(1).map((r) => {
-      const obj = {};
-      keys.forEach((k, idx) => {
-        obj[k] = cast(r[idx] === undefined ? "" : r[idx]);
-      });
-      return obj;
-    });
-  } else {
-    out = rows.map((r) => r.map(cast));
-  }
-  return { value: JSON.stringify(out, null, 2), error: false };
-}
+import { csvToJson } from "@/components/tools/csvJson";
 
 export default function CsvToJson() {
   const [input, setInput] = useState("");
@@ -110,7 +12,7 @@ export default function CsvToJson() {
   const result = useMemo(() => {
     if (!input.trim()) return { value: "", error: false };
     try {
-      return convert(input, { delimiter, header, typed });
+      return csvToJson(input, { delimiter, header, typed });
     } catch {
       return { value: "", error: true };
     }
@@ -153,7 +55,21 @@ export default function CsvToJson() {
       {result.error ? (
         <p className="error">Could not parse that CSV. Check for unbalanced quotes.</p>
       ) : (
-        <OutputBox value={result.value} downloadName="data.json" mimeType="application/json" />
+        <>
+          {result.keptAsText > 0 && (
+            <p className="muted small">
+              {result.keptAsText === 1 ? "One number was" : `${result.keptAsText} numbers were`} kept as text because
+              JavaScript would round {result.keptAsText === 1 ? "it" : "them"}.
+            </p>
+          )}
+          {result.repeated?.length > 0 && (
+            <p className="muted small" style={{ overflowWrap: "anywhere" }}>
+              Repeated column {result.repeated.length === 1 ? "name" : "names"}: {result.repeated.map((k) => k || "(blank)").join(", ")}.
+              A JSON object needs unique keys, so only the last column of each name is kept. Rename the others to keep them.
+            </p>
+          )}
+          <OutputBox value={result.value} downloadName="data.json" mimeType="application/json" />
+        </>
       )}
     </div>
   );
