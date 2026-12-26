@@ -873,6 +873,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 /* Comparison table inside a guide. min-width: 0 + overflow-x keeps a wide
    table scrolling inside its own box instead of widening the page. */
+.guide-code {
+  margin: 1rem 0; padding: .85rem 1rem; overflow-x: auto; white-space: pre;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font-family: var(--font-mono), monospace; font-size: .86rem; line-height: 1.55;
+}
 .guide-table-wrap {
   min-width: 0; max-width: 100%; overflow-x: auto; margin: 1.1rem 0;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);

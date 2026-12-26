@@ -52,6 +52,8 @@ function Block({ block, idx }) {
         ))}
       </ol>
     );
+  // Code whose line breaks and indentation carry meaning.
+  if (block.t === "code") return <pre className="guide-code" tabIndex={0}><code>{block.code}</code></pre>;
   // Figures compared across rows. The wrapper scrolls sideways on a narrow
   // screen so a wide table never pushes the page past the viewport.
   if (block.t === "table")

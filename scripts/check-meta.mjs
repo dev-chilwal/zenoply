@@ -103,6 +103,9 @@ for (const g of GUIDES) {
         if (typeof cell !== "string" || !cell.trim()) errors.push(`${who}: table "${head[0]}" has an empty or non-text cell`);
         else if (/\]\(/.test(cell)) errors.push(`${who}: table "${head[0]}" cell contains link syntax, which is not rendered`);
       }
+    } else if (b.t === "code") {
+      if (typeof b.code !== "string" || !b.code.trim()) errors.push(`${who}: code block is empty`);
+      else if (/\t/.test(b.code)) errors.push(`${who}: code block contains a tab`);
     } else if (!["p", "h2", "h3", "ul", "ol"].includes(b.t)) {
       errors.push(`${who}: unknown block type "${b.t}"`);
     }
