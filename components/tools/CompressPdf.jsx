@@ -46,6 +46,10 @@ export default function CompressPdf() {
         setProgress(`Compressing page ${n} of ${src.numPages}…`);
         const page = await src.getPage(n);
         const viewport = page.getViewport({ scale });
+        // The page's own size in points. The render scale only decides how many
+        // pixels the image has; it must not leak into the page box, or an A4 page
+        // comes out 1.5x too big.
+        const size = page.getViewport({ scale: 1 });
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
@@ -56,12 +60,14 @@ export default function CompressPdf() {
         const blob = await canvasToBlob(canvas, "image/jpeg", quality);
         const jpgBytes = new Uint8Array(await blob.arrayBuffer());
         const img = await out.embedJpg(jpgBytes);
-        const pdfPage = out.addPage([viewport.width, viewport.height]);
-        pdfPage.drawImage(img, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+        const pdfPage = out.addPage([size.width, size.height]);
+        pdfPage.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
       }
       const compressed = await out.save();
       const newSize = compressed.byteLength;
-      downloadBytes(compressed, "compressed.pdf");
+      // A rebuilt text PDF is often bigger than the original and has lost its
+      // selectable text, so there is nothing worth handing over.
+      if (newSize < file.size) downloadBytes(compressed, "compressed.pdf");
       setResult({ before: file.size, after: newSize });
       setProgress("");
     } catch (err) {
@@ -109,10 +115,16 @@ export default function CompressPdf() {
                 <code className="result-val">
                   {result.after < result.before
                     ? `${Math.round((1 - result.after / result.before) * 100)}% smaller`
-                    : "No reduction — this PDF was already compact"}
+                    : "Nothing, so no file was downloaded"}
                 </code>
               </div>
             </div>
+          )}
+          {result && result.after >= result.before && (
+            <p className="muted small">
+              This PDF is already compact: turning its pages into images would not make it smaller. Keep your original,
+              or try a stronger level.
+            </p>
           )}
         </>
       )}

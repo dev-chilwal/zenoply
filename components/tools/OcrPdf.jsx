@@ -76,6 +76,11 @@ export default function OcrPdf() {
         const { data } = await workerRef.current.recognize(canvas, {}, { pdf: true });
         const pageDoc = await PDFDocument.load(new Uint8Array(data.pdf));
         const [copied] = await out.copyPages(pageDoc, [0]);
+        // A canvas carries no DPI, so Tesseract guesses one and sizes the page from
+        // the guess (an A4 page came out over twice as big). Scale the page, and the
+        // text layer with it, back to the original's size in points.
+        const size = page.getViewport({ scale: 1 });
+        copied.scale(size.width / copied.getWidth(), size.height / copied.getHeight());
         out.addPage(copied);
 
         setPct(Math.round((n / pageCount) * 100));
