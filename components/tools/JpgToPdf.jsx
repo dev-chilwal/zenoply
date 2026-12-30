@@ -1,16 +1,20 @@
 "use client";
 import { useState } from "react";
-import { PDFDocument } from "pdf-lib";
 import PdfDropzone, { fmtBytes, downloadBytes } from "./PdfDropzone";
+import { imagesToPdf } from "./imagesToPdf";
 import { Segmented } from "@/components/calc/Calc";
 
-// A4 at 72 dpi, in points.
-const A4 = { w: 595.28, h: 841.89 };
-const MARGIN = 24;
+// Read one file at a time, so a long list is not held in memory twice.
+async function* readFiles(files) {
+  for (const file of files) {
+    yield { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+  }
+}
 
 export default function JpgToPdf() {
   const [files, setFiles] = useState([]);
-  const [fit, setFit] = useState("a4"); // "a4" = each image on an A4 page; "image" = page matches image
+  const [size, setSize] = useState("a4"); // "a4" | "letter" | "image" (page matches image)
+  const [turn, setTurn] = useState("auto"); // "auto" | "portrait" | "landscape"
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,7 +37,10 @@ export default function JpgToPdf() {
       return next;
     });
   };
-  const remove = (i) => setFiles((prev) => prev.filter((_, idx) => idx !== i));
+  const remove = (i) => {
+    setError("");
+    setFiles((prev) => prev.filter((_, idx) => idx !== i));
+  };
 
   const build = async () => {
     setError("");
@@ -43,33 +50,14 @@ export default function JpgToPdf() {
     }
     setBusy(true);
     try {
-      const doc = await PDFDocument.create();
-      for (const file of files) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const isPng = file.type === "image/png" || /\.png$/i.test(file.name);
-        const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-        if (fit === "image") {
-          const page = doc.addPage([img.width, img.height]);
-          page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
-        } else {
-          const page = doc.addPage([A4.w, A4.h]);
-          const maxW = A4.w - MARGIN * 2;
-          const maxH = A4.h - MARGIN * 2;
-          const scale = Math.min(maxW / img.width, maxH / img.height, 1);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          page.drawImage(img, {
-            x: (A4.w - w) / 2,
-            y: (A4.h - h) / 2,
-            width: w,
-            height: h,
-          });
-        }
-      }
-      const result = await doc.save();
+      const result = await imagesToPdf(readFiles(files), { size, turn });
       downloadBytes(result, "images.pdf");
-    } catch {
-      setError("Couldn't convert those images. One may be an unsupported format.");
+    } catch (err) {
+      setError(
+        err?.name === "ImageReadError"
+          ? `Couldn't read ${err.file}. ${err.format === "jpeg" || err.format === "png" ? "The file may be damaged" : "It isn't really a JPG or PNG, whatever its name says"}. Remove it from the list and try again.`
+          : "Couldn't build the PDF. Try again with fewer or smaller images."
+      );
     } finally {
       setBusy(false);
     }
@@ -99,8 +87,30 @@ export default function JpgToPdf() {
           ))}
         </ul>
       )}
-      <Segmented ariaLabel="Page size" value={fit} onChange={setFit}
-        options={[{ value: "a4", label: "Fit to A4 page" }, { value: "image", label: "Page matches image" }]} />
+      <div>
+        <Segmented ariaLabel="Page size" value={size} onChange={setSize}
+          options={[
+            { value: "a4", label: "Fit to A4" },
+            { value: "letter", label: "Fit to US Letter" },
+            { value: "image", label: "Page matches image" },
+          ]} />
+      </div>
+      {size !== "image" && (
+        <Segmented ariaLabel="Page orientation" value={turn} onChange={setTurn}
+          options={[
+            { value: "auto", label: "Auto" },
+            { value: "portrait", label: "Portrait" },
+            { value: "landscape", label: "Landscape" },
+          ]} />
+      )}
+      <p className="muted small">
+        {size === "image"
+          ? "Each page is the size of its image, with no margin."
+          : turn === "auto"
+            ? "Wide images get a landscape page and tall ones a portrait page."
+            : `Every page is ${turn}.`}
+        {" "}Photos are turned upright, and location data is left out of the PDF.
+      </p>
       {error && <p className="error">{error}</p>}
       <div className="btn-row">
         <button className="btn" onClick={build} disabled={busy || !files.length}>
